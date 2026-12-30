@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Secrets & local environment
+.env
+.env.*
+
+# Raw J-Quants price data & daily OHLC extracts (do not redistribute)
+output/data/
+output/tables/10_case_study_boj_shock_2024.csv
+output/tables/11_case_study_trump_shock_2025.csv
+output/tables/12_top_extreme_days.csv
+
+# Obsolete drafts & temporary files
+src/build_mobile_slides.py
+output/topix_volatility_mobile_slides.html
+output/figures_mobile/
+output/report.md
+output/run_completed.txt
+
+# Keep only the 8 active final slide figures
+output/figures_slides/*.png
+!output/figures_slides/n2_s2_right_summary.png
+!output/figures_slides/n2_s3_left_hist_freq.png
+!output/figures_slides/n2_s3_right_vol_by_freq.png
+!output/figures_slides/n2_s4_single_analytical.png
+!output/figures_slides/n2_s5_single_3freq_ac.png
+!output/figures_slides/n2_s6_single_dir_rev.png
+!output/figures_slides/n2_s7_single_mag_rev.png
+!output/figures_slides/n2_s8_single_time_response.png
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,13 @@
+﻿metric,value
+total_rows_fetched,3141
+date_min,2014-02-24
+date_max,2026-12-30
+eligible_price_rows,3122
+ineligible_price_rows,19
+missing_topix_on_bday,0
+non_business_day_rows,19
+ohlc_inconsistency_rows,0
+eligible_return_rows,3121
+eligible_next_day_rows,3120
+business_day_gap_gt_1_count,0
+max_abs_log_ret_identity_diff,2.914335439641036e-16
