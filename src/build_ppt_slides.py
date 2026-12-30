@@ -1,15 +1,14 @@
-"""TOPIXボラティリティ推定頻度間乖離：全9枚（本編8枚＋Appendix 1枚）16:9 PowerPoint体裁 HTML 生成スクリプト.
+"""TOPIXボラティリティ推定頻度間乖離：全8枚（本編7枚＋Appendix 1枚）16:9 PowerPoint体裁 HTML 生成スクリプト.
 
-最終構成（主対象期間：直近1年間＝暦日365日［2026/01〜2026/12，242営業日］；長期推移は全期間）:
+最終構成（主対象期間：直近1年間＝暦日365日［2026/1〜2026/12，242営業日］；長期推移は全期間）:
   Slide 1 : 表紙
-  Slide 2 : サマリー（左：4行要約表，右：直近1年間の推定頻度別ボラティリティ棒3本）
+  Slide 2 : サマリー（左：3行要約表，右：直近1年間の推定頻度別ボラティリティ棒3本）
   Slide 3 : 推定頻度別ボラティリティの推移と乖離（左：1年ローリング推移，右：直近1年間の推定頻度別ボラティリティ±1標準誤差）
   Slide 4 : 自己相関と推定頻度別ボラティリティの関係（解析解・単一図表）
   Slide 5 : 推定頻度別の自己相関（日次・週次・月次，単一3列図表・共通縦軸・±1標準誤差）
-  Slide 6 : 要因分解① 方向（単一図表・下落後 vs 上昇後の戻し率±1標準誤差）
-  Slide 7 : 要因分解② 時間帯（単一図表・翌期日中 vs 翌期夜間の戻し幅±1標準誤差）
-  Slide 8 : リバーサル構造の整理・背景要因と今後の見通し（時間軸別・2行統合表）
-  Slide 9 : Appendix：変動規模別のリバーサル検証（単一図表・大幅変動時 vs 通常時の戻し率±1標準誤差）
+  Slide 6 : 要因分解：方向 × 時間帯（左右2パネル共通縦軸：下落後・上昇後 × 日中・夜間戻し幅±1標準誤差）
+  Slide 7 : リバーサル構造の整理・背景要因と今後の見通し（時間軸別・2行統合表）
+  Slide 8 : Appendix：変動規模別のリバーサル検証（単一図表・大幅変動時 vs 通常時の戻し率±1標準誤差）
 """
 
 from __future__ import annotations
@@ -34,6 +33,7 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FormatStrFormatter
 import numpy as np
 import pandas as pd
 
@@ -99,9 +99,9 @@ def _ols_hac(y_v: np.ndarray, X_m: np.ndarray, max_lag: int) -> tuple[np.ndarray
 
 
 def _cond_reversion_rate(dy: np.ndarray, dx: np.ndarray, mask: np.ndarray, hac_lag: int) -> tuple[float, float]:
-    """条件付き1%あたり戻し率(%)およびHAC標準誤差を算出する."""
+    """条件付き1%変動あたり戻し幅(%)およびHAC標準誤差を算出する."""
     b, se = _ols_hac(dy, np.where(mask, dx, 0.0).reshape(-1, 1), hac_lag)
-    return -float(b[0]) * 100.0, float(se[0]) * 100.0
+    return -float(b[0]), float(se[0])
 
 
 def _annotate_bars(
@@ -112,17 +112,18 @@ def _annotate_bars(
     color: str,
     span: float,
     fontsize: float = 9.8,
+    fmt: str = "{:+.2f}%",
 ) -> None:
     """棒グラフ＋誤差棒の上端／下端にラベルを描画する."""
     for xv, vv, ev in zip(xs, vals, errs):
         if vv >= 0:
-            ax.text(xv, vv + ev + span * 0.025, f"{vv:+.0f}%", ha="center", va="bottom", fontsize=fontsize, fontweight="bold", color=color)
+            ax.text(xv, vv + ev + span * 0.025, fmt.format(vv), ha="center", va="bottom", fontsize=fontsize, fontweight="bold", color=color)
         else:
-            ax.text(xv, vv - ev - span * 0.025, f"{vv:+.0f}%", ha="center", va="top", fontsize=fontsize, fontweight="bold", color=color)
+            ax.text(xv, vv - ev - span * 0.025, fmt.format(vv), ha="center", va="top", fontsize=fontsize, fontweight="bold", color=color)
 
 
 def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str, str]]:
-    """全9枚構成に対応する図表8枚およびスライド本文用メトリクスを生成する."""
+    """全8枚構成に対応する図表7枚およびスライド本文用メトリクスを生成する."""
     _configure_plot_style()
     elig = panel_df.loc[panel_df["is_eligible_return"]].copy().reset_index(drop=True)
     paths: dict[str, Path] = {}
@@ -136,7 +137,6 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
     e0, e1 = elig["Date"].iloc[0], elig["Date"].iloc[-1]
     period_short = f"{d0.year}/{d0.month}〜{d1.year}/{d1.month}"
     period_full = f"{d0.year}年{d0.month}月初〜{d1.month}月末" if d0.year == d1.year else f"{d0.year}年{d0.month}月初〜{d1.year}年{d1.month}月末"
-    long_period_full = f"{e0.year}/{e0.month}/{e0.day}〜{e1.year}/{e1.month}/{e1.day}"
     r_1y = sub_1y["log_ret_cc"]
     r_1y_arr = r_1y.to_numpy(dtype=float)
     r_on_1y = sub_1y["log_ret_on"].to_numpy(dtype=float)
@@ -200,6 +200,10 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
         seg21 = csum_all[j_left + 21 : i_idx + 2] - csum_all[j_left : i_idx + 2 - 21]
         vol_5d[i_idx] = float(np.std(seg5, ddof=1) * math.sqrt(ANNUALIZATION_FACTOR / 5.0) * 100.0)
         vol_21d[i_idx] = float(np.std(seg21, ddof=1) * math.sqrt(ANNUALIZATION_FACTOR / 21.0) * 100.0)
+
+    valid_roll_dates = elig.loc[~np.isnan(vol_1d), "Date"]
+    p0 = valid_roll_dates.iloc[0]
+    long_period_full = f"{p0.year}/{p0.month}/{p0.day}〜{e1.year}/{e1.month}/{e1.day}"
 
     fig, ax = plt.subplots(figsize=TWO_COL)
     ax.plot(elig["Date"], vol_1d, color=C_NAVY, lw=1.7, label="日次（1日）")
@@ -299,10 +303,11 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
         ax_p.axhline(0.0, color=C_NAVY, lw=1.0)
         for j, (vv, ss, cc) in enumerate(zip(vals_p, ses_p, cols_p)):
             txt_col = C_RED if cc == C_RED else C_DARK
-            if vv < 0:
-                ax_p.text(j, vv - ss - 0.020, f"{vv:+.2f}", ha="center", va="top", fontsize=9.8, fontweight="bold", color=txt_col)
+            lbl_v = "0.00" if abs(vv) < 0.005 else f"{vv:+.2f}"
+            if vv <= -0.005:
+                ax_p.text(j, vv - ss - 0.020, lbl_v, ha="center", va="top", fontsize=9.8, fontweight="bold", color=txt_col)
             else:
-                ax_p.text(j, vv + ss + 0.020, f"{vv:+.2f}", ha="center", va="bottom", fontsize=9.8, fontweight="bold", color=txt_col)
+                ax_p.text(j, vv + ss + 0.020, lbl_v, ha="center", va="bottom", fontsize=9.8, fontweight="bold", color=txt_col)
         ax_p.set_xticks(xp)
         ax_p.set_xticklabels(lbls_p, fontsize=10.2)
         ax_p.set_xlim(-0.55, len(lbls_p) - 0.45)
@@ -326,36 +331,60 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
     w_single = 0.30
 
     # ------------------------------------------------------------------
-    # Slide 6: 要因分解① 方向（下落後 vs 上昇後）
+    # Slide 6: 要因分解：方向 × 時間帯（左右2パネル共通縦軸：下落後／上昇後 × 日中／夜間）
     # ------------------------------------------------------------------
-    d_dn_v, d_dn_se, d_up_v, d_up_se = [], [], [], []
-    for _, xv, yv, hlag, _ in base_pairs:
-        dx, dy = xv - np.mean(xv), yv - np.mean(yv)
-        m_dn = xv < 0.0
-        rv_dn, se_dn = _cond_reversion_rate(dy, dx, m_dn, hlag)
-        rv_up, se_up = _cond_reversion_rate(dy, dx, ~m_dn, hlag)
-        d_dn_v.append(rv_dn)
-        d_dn_se.append(se_dn)
-        d_up_v.append(rv_up)
-        d_up_se.append(se_up)
+    time_pairs = [
+        ("日次\n（1営業日後）", r_1y_arr[:-1], r_on_1y[1:], r_id_1y[1:], 0),
+        ("日次\n（2営業日後）", r_1y_arr[:-2], r_on_1y[2:], r_id_1y[2:], 0),
+        ("週次\n（翌週）", r5_1y[:-5], r5_on_1y[5:], r5_id_1y[5:], 4),
+    ]
+    dn_id_v, dn_id_se, dn_on_v, dn_on_se = [], [], [], []
+    up_id_v, up_id_se, up_on_v, up_on_se = [], [], [], []
 
-    fig, ax = plt.subplots(figsize=(9.6, 4.45))
-    ax.bar(x3 - w_single / 2, d_dn_v, width=w_single, yerr=d_dn_se, capsize=4.6, color=C_RED, alpha=0.90, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="下落後")
-    ax.bar(x3 + w_single / 2, d_up_v, width=w_single, yerr=d_up_se, capsize=4.6, color=C_BLUE, alpha=0.88, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="上昇後")
-    ax.axhline(0.0, color=C_NAVY, lw=1.0)
-    _annotate_bars(ax, x3 - w_single / 2, np.array(d_dn_v), np.array(d_dn_se), C_RED, 60.0, fontsize=11.0)
-    _annotate_bars(ax, x3 + w_single / 2, np.array(d_up_v), np.array(d_up_se), C_BLUE, 60.0, fontsize=11.0)
-    ax.set_xticks(x3)
-    ax.set_xticklabels([p[0] for p in base_pairs], fontsize=11.4)
-    ax.set_xlim(-0.55, 2.55)
-    ax.set_ylim(-8, 56)
-    ax.set_ylabel("1%変動あたりの戻し率（%，±1標準誤差）", fontsize=11.0)
-    ax.set_title(f"方向別の1%変動あたり戻し率（{period_short}）", fontsize=13.6, fontweight="bold", pad=30)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=2, frameon=True, fontsize=10.4, columnspacing=1.5)
-    paths["s6_single_dir"] = _save(fig, "n2_s6_single_dir_rev.png")
+    for _, xcc, yon, yid, hlag in time_pairs:
+        dx = xcc - np.mean(xcc)
+        dy_id, dy_on = yid - np.mean(yid), yon - np.mean(yon)
+        m_dn = xcc < 0.0
+        for mask, id_v, id_se, on_v, on_se in [
+            (m_dn, dn_id_v, dn_id_se, dn_on_v, dn_on_se),
+            (~m_dn, up_id_v, up_id_se, up_on_v, up_on_se),
+        ]:
+            vi, sei = _cond_reversion_rate(dy_id, dx, mask, hlag)
+            vo, seo = _cond_reversion_rate(dy_on, dx, mask, hlag)
+            id_v.append(vi)
+            id_se.append(sei)
+            on_v.append(vo)
+            on_se.append(seo)
+
+    t_lbls = [p[0] for p in time_pairs]
+    fig, axes_s6 = plt.subplots(1, 2, figsize=(11.2, 4.50), sharey=True, gridspec_kw={"wspace": 0.08})
+    w_bar = 0.34
+    dx_bar = 0.20
+    dx_lbl = 0.22
+    for idx_c, (ax_c, title_c, iv, ise, ov, ose) in enumerate([
+        (axes_s6[0], "下落後", dn_id_v, dn_id_se, dn_on_v, dn_on_se),
+        (axes_s6[1], "上昇後", up_id_v, up_id_se, up_on_v, up_on_se),
+    ]):
+        ax_c.bar(x3 - dx_bar, iv, width=w_bar, yerr=ise, capsize=4.0, color=C_RED, alpha=0.90, error_kw={"elinewidth": 1.35, "ecolor": C_NAVY}, label="日中")
+        ax_c.bar(x3 + dx_bar, ov, width=w_bar, yerr=ose, capsize=4.0, color=C_BLUE, alpha=0.88, error_kw={"elinewidth": 1.35, "ecolor": C_NAVY}, label="夜間")
+        _annotate_bars(ax_c, x3 - dx_lbl, np.array(iv), np.array(ise), C_RED, 0.44, fontsize=9.0)
+        _annotate_bars(ax_c, x3 + dx_lbl, np.array(ov), np.array(ose), C_BLUE, 0.44, fontsize=9.0)
+        ax_c.axhline(0.0, color=C_NAVY, lw=1.0)
+        ax_c.set_xticks(x3)
+        ax_c.set_xticklabels(t_lbls, fontsize=10.6)
+        ax_c.set_xlim(-0.62, 2.62)
+        ax_c.set_title(title_c, fontsize=12.8, fontweight="bold", pad=8)
+        if idx_c == 0:
+            ax_c.set_ylabel("1%変動あたりの戻し幅（%，±1標準誤差）", fontsize=11.0)
+    axes_s6[0].set_ylim(-0.06, 0.38)
+    axes_s6[0].set_yticks([-0.05, 0.00, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35])
+    axes_s6[0].yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
+    handles_s6, labels_s6 = axes_s6[0].get_legend_handles_labels()
+    fig.legend(handles_s6, labels_s6, loc="upper center", bbox_to_anchor=(0.52, 1.04), ncol=2, frameon=True, fontsize=10.6, columnspacing=1.8)
+    paths["s6_single_dir_time"] = _save(fig, "n2_s6_single_dir_time.png")
 
     # ------------------------------------------------------------------
-    # Slide 7: 要因分解② 変動規模（大幅変動時 vs 通常時）
+    # Slide 8 (Appendix): 変動規模（大幅変動時 vs 通常時）
     # ------------------------------------------------------------------
     m_ext_v, m_ext_se, m_nrm_v, m_nrm_se = [], [], [], []
     ext_pcts: list[float] = []
@@ -374,59 +403,18 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
     ax.bar(x3 - w_single / 2, m_ext_v, width=w_single, yerr=m_ext_se, capsize=4.6, color=C_NAVY, alpha=0.90, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="大幅変動時（日次2%以上・週次3%以上）")
     ax.bar(x3 + w_single / 2, m_nrm_v, width=w_single, yerr=m_nrm_se, capsize=4.6, color=C_TEAL, alpha=0.88, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="通常時（日次2%未満・週次3%未満）")
     ax.axhline(0.0, color=C_NAVY, lw=1.0)
-    _annotate_bars(ax, x3 - w_single / 2, np.array(m_ext_v), np.array(m_ext_se), C_NAVY, 56.0, fontsize=11.0)
-    _annotate_bars(ax, x3 + w_single / 2, np.array(m_nrm_v), np.array(m_nrm_se), C_TEAL, 56.0, fontsize=11.0)
+    _annotate_bars(ax, x3 - w_single / 2, np.array(m_ext_v), np.array(m_ext_se), C_NAVY, 0.62, fontsize=10.6)
+    _annotate_bars(ax, x3 + w_single / 2, np.array(m_nrm_v), np.array(m_nrm_se), C_TEAL, 0.62, fontsize=10.6)
     ax.set_xticks(x3)
     ax.set_xticklabels([p[0] for p in base_pairs], fontsize=11.4)
     ax.set_xlim(-0.55, 2.55)
-    ax.set_ylim(-6, 56)
-    ax.set_ylabel("1%変動あたりの戻し率（%，±1標準誤差）", fontsize=11.0)
-    ax.set_title(f"変動規模別の1%変動あたり戻し率（{period_short}）", fontsize=13.6, fontweight="bold", pad=30)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=2, frameon=True, fontsize=10.0, columnspacing=1.2)
-    paths["s7_single_mag"] = _save(fig, "n2_s7_single_mag_rev.png")
-
-    # ------------------------------------------------------------------
-    # Slide 8: 要因分解③ 時間帯（単一図表：翌期の日中・夜間での戻し幅）
-    # ------------------------------------------------------------------
-    time_pairs = [
-        ("日次\n（1営業日後）", r_1y_arr[:-1], r_on_1y[1:], r_id_1y[1:], 0),
-        ("日次\n（2営業日後）", r_1y_arr[:-2], r_on_1y[2:], r_id_1y[2:], 0),
-        ("週次\n（翌週）", r5_1y[:-5], r5_on_1y[5:], r5_id_1y[5:], 4),
-    ]
-    rsp_id_v, rsp_id_se, rsp_on_v, rsp_on_se = [], [], [], []
-
-    for _, xcc, yon, yid, hlag in time_pairs:
-        n_p = len(xcc)
-        dx = xcc - np.mean(xcc)
-        dyon, dyid = yon - np.mean(yon), yid - np.mean(yid)
-        X_rsp = np.column_stack([np.ones(n_p), dx])
-        b_rid, se_rid = _ols_hac(dyid, X_rsp, hlag)
-        b_ron, se_ron = _ols_hac(dyon, X_rsp, hlag)
-        rsp_id_v.append(-float(b_rid[1]) * 100.0)
-        rsp_id_se.append(float(se_rid[1]) * 100.0)
-        rsp_on_v.append(-float(b_ron[1]) * 100.0)
-        rsp_on_se.append(float(se_ron[1]) * 100.0)
-
-    t_lbls = [p[0] for p in time_pairs]
-    fig, ax = plt.subplots(figsize=(9.6, 4.45))
-    ax.bar(x3 - w_single / 2, rsp_id_v, width=w_single, yerr=rsp_id_se, capsize=4.6, color=C_RED, alpha=0.90, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="日中")
-    ax.bar(x3 + w_single / 2, rsp_on_v, width=w_single, yerr=rsp_on_se, capsize=4.6, color=C_BLUE, alpha=0.88, error_kw={"elinewidth": 1.4, "ecolor": C_NAVY}, label="夜間")
-    _annotate_bars(ax, x3 - w_single / 2, np.array(rsp_id_v), np.array(rsp_id_se), C_RED, 34.0, fontsize=11.0)
-    _annotate_bars(ax, x3 + w_single / 2, np.array(rsp_on_v), np.array(rsp_on_se), C_BLUE, 34.0, fontsize=11.0)
-    ax.axhline(0.0, color=C_NAVY, lw=1.0)
-    ax.set_xticks(x3)
-    ax.set_xticklabels(t_lbls, fontsize=11.4)
-    ax.set_xlim(-0.55, 2.55)
-    ax.set_ylim(-3, 30)
+    ax.set_ylim(-0.06, 0.56)
+    ax.set_yticks([0.00, 0.10, 0.20, 0.30, 0.40, 0.50])
+    ax.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
     ax.set_ylabel("1%変動あたりの戻し幅（%，±1標準誤差）", fontsize=11.0)
-    ax.set_title(f"時間帯別の1%変動あたり戻し幅（{period_short}）", fontsize=13.6, fontweight="bold", pad=30)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=2, frameon=True, fontsize=10.6, columnspacing=1.5)
-    paths["s8_single_time"] = _save(fig, "n2_s8_single_time_response.png")
-
-    # 週次1週後・隣接1営業日除外の自己相関係数
-    r5_dev = r5_1y - np.mean(r5_1y)
-    a_gap, b_gap = r5_dev[6:], r5_dev[:-6]
-    w_ac_gap1 = float(np.sum(a_gap * b_gap) / np.sqrt(np.sum(a_gap * a_gap) * np.sum(b_gap * b_gap)))
+    ax.set_title(f"変動規模別の1%変動あたり戻し幅（{period_short}）", fontsize=13.6, fontweight="bold", pad=30)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=2, frameon=True, fontsize=10.0, columnspacing=1.2)
+    paths["s8_appendix_mag"] = _save(fig, "n2_s7_single_mag_rev.png")
 
     metrics = {
         "period_short": period_short,
@@ -436,14 +424,6 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
         "vol_1d": f"{v_1y[0]:.1f}%",
         "vol_5d": f"{v_1y[3]:.1f}%",
         "vol_21d": f"{v_1y[5]:.1f}%",
-        "w_ac_1": f"{w_corrs[0]:+.2f}",
-        "w_ac_gap1": f"{w_ac_gap1:+.2f}",
-        "d1_dn": f"{d_dn_v[0]:+.0f}%",
-        "d1_up": f"{d_up_v[0]:+.0f}%",
-        "w1_dn": f"{d_dn_v[2]:+.0f}%",
-        "w1_up": f"{d_up_v[2]:+.0f}%",
-        "w1_rsp_id": f"{rsp_id_v[2]:+.0f}%",
-        "w1_rsp_on": f"{rsp_on_v[2]:+.0f}%",
         "d1_ext_pct": f"{ext_pcts[0]:.0f}%",
         "w1_ext_pct": f"{ext_pcts[2]:.0f}%",
     }
@@ -451,7 +431,7 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
 
 
 def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
-    """全9枚 16:9 PowerPoint体裁 HTML を組み立てる（最小情報量・完全整合版）."""
+    """全8枚 16:9 PowerPoint体裁 HTML を組み立てる（最小情報量・完全整合版）."""
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -679,6 +659,9 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
   .b-wk {{ background: #ccfbf1; color: #115e59; }}
   .b-struct {{ background: #dbeafe; color: #1e40af; }}
   .b-env {{ background: #fef3c7; color: #92400e; }}
+  .factor-list {{ display: flex; flex-direction: column; gap: 8px; }}
+  .factor-item {{ display: flex; align-items: baseline; gap: 8px; }}
+  .factor-item .badge {{ margin: 0; flex-shrink: 0; min-width: 64px; text-align: center; }}
 
   .lightbox {{
     display: none;
@@ -731,7 +714,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
   <div class="toolbar-right">
     <button class="tb-btn" id="modeBtn">スライド送り</button>
     <button class="tb-btn" id="prevBtn">◀</button>
-    <span class="tb-page" id="pageIndicator">1 / 9</span>
+    <span class="tb-page" id="pageIndicator">1 / 8</span>
     <button class="tb-btn" id="nextBtn">▶</button>
     <button class="tb-btn" id="printBtn">PDF出力</button>
   </div>
@@ -748,9 +731,9 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
         <ul class="cover-agenda">
           <li>1. 推定頻度別ボラティリティの推移と自己相関の関係（Slide 3〜4）</li>
           <li>2. 推定頻度別の自己相関（Slide 5）</li>
-          <li>3. 要因分解：方向・時間帯（Slide 6〜7）</li>
-          <li>4. リバーサル構造の整理・背景要因と今後の見通し（Slide 8）</li>
-          <li class="agenda-app">Appendix. 変動規模別のリバーサル検証（Slide 9）</li>
+          <li>3. 要因分解：方向 × 時間帯（Slide 6）</li>
+          <li>4. リバーサル構造の整理・背景要因と今後の見通し（Slide 7）</li>
+          <li class="agenda-app">Appendix. 変動規模別のリバーサル検証（Slide 8）</li>
         </ul>
       </div>
     </section>
@@ -767,7 +750,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <div class="slide-body two-col">
         <div class="matrix-card">
-          <div class="matrix-head">要点（{m['period_short']}）</div>
+          <div class="matrix-head">要点</div>
           <table class="matrix-table">
             <colgroup>
               <col style="width:28%;">
@@ -782,12 +765,8 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
               <td>負の自己相関は日次（1〜2営業日後）と週次（翌週）に確認（月次は標本数が少なく推定誤差が大きいため有意な相関は確認されない）．</td>
             </tr>
             <tr>
-              <th>方向<br>（Slide 6）</th>
-              <td>日次・週次とも下落後の方がやや大きいものの，総じて下落後・上昇後の双方でリバーサルが発生．</td>
-            </tr>
-            <tr>
-              <th>時間帯<br>（Slide 7）</th>
-              <td>日次は日中・夜間で大きな差が見られない一方，週次は翌週の日中市場での戻りが大きい．</td>
+              <th>方向・時間帯<br>（Slide 6）</th>
+              <td>日次（1営業日後）は下落後の夜間での戻りが中心である一方，週次（翌週）は下落後・上昇後の双方で日中市場での戻りが大きい．</td>
             </tr>
           </table>
         </div>
@@ -795,7 +774,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．右図は，各営業日から起算した1日・5営業日（週次）・21営業日（月次）の対数収益率（リターン）から算出した年率ボラティリティ（年252営業日換算）と±1標準誤差（エラーバー）を示す．</div>
-        <div class="slide-num">2 / 9</div>
+        <div class="slide-num">2 / 8</div>
       </footer>
     </section>
   </div>
@@ -815,7 +794,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：左図は{m['long_period_full']}，右図は{m['period_full']}（{m['n_1y']}営業日）．左図は各営業日時点の直近1年間における推定頻度別の年率ボラティリティ推移．右図のエラーバーは計測期間の重複を考慮した±1標準誤差の近似値を示す．</div>
-        <div class="slide-num">3 / 9</div>
+        <div class="slide-num">3 / 8</div>
       </footer>
     </section>
   </div>
@@ -834,7 +813,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">日次リターンから推定した年率ボラティリティを20%とし，1営業日後のリターンとの自己相関係数（ρ）のみが存在（2営業日後以降の自己相関は0）すると仮定した解析解．N営業日集計の年率ボラティリティは 20% × √[1 + 2(1 − 1/N)ρ] で算出．</div>
-        <div class="slide-num">4 / 9</div>
+        <div class="slide-num">4 / 8</div>
       </footer>
     </section>
   </div>
@@ -853,87 +832,77 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．赤色は以降の要因分解で対象とする日次・週次を強調表示．エラーバーは±1標準誤差であり，5%水準で統計的に有意なのは日次2日後と週次1週後（月次1ヶ月後は標本数が少なく推定誤差が大きいため非有意）．週次・月次は毎日起算日をずらして算出しており，隣接1営業日の影響を除いても週次1週後は有意．</div>
-        <div class="slide-num">5 / 9</div>
+        <div class="slide-num">5 / 8</div>
       </footer>
     </section>
   </div>
 
-  <!-- Slide 6: 要因分解① 方向 -->
+  <!-- Slide 6: 要因分解：方向 × 時間帯 -->
   <div class="slide-frame" data-idx="6">
     <section class="slide">
       <div class="slide-title-bar">
-        <div class="slide-title">要因分解① 方向（下落後・上昇後）</div>
+        <div class="slide-title">要因分解：方向 × 時間帯</div>
       </div>
       <div class="slide-message">
-        直近1年間（{m['period_short']}）では，日次（1〜2営業日後）・週次（翌週）とも下落後の方が戻し率はやや大きいものの，総じて下落後・上昇後の双方でリバーサルが生じており，特に週次で戻し率が大きい．
+        直近1年間（{m['period_short']}）では，日次（1〜2営業日後）は下落後の夜間を中心に日中・夜間で分散して戻る一方，週次（翌週）は下落後・上昇後の双方で日中市場での戻し幅が大きい．
       </div>
       <div class="slide-body">
-        <div class="panel"><img src="{uris['s6_single_dir']}" alt="方向別の1%変動あたり戻し率（{m['period_short']}）"></div>
+        <div class="panel"><img src="{uris['s6_single_dir_time']}" alt="方向×時間帯別の1%変動あたり戻し幅（{m['period_short']}）"></div>
       </div>
       <footer class="slide-footnote">
-        <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．「戻し率」は1%の下落・上昇に対し，1〜2営業日後または翌週に反対方向へ何%戻るかを示す指標（正の値がリバーサル，リターン0未満を下落・0以上を上昇に分類，エラーバーは±1標準誤差）．</div>
-        <div class="slide-num">6 / 9</div>
+        <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．日中は始値から終値，夜間は前日終値から当日始値（週次は各5営業日分合計），リターン0未満を下落・0以上を上昇に分類．1%変動に対し1〜2営業日後・翌週の日中・夜間で何%戻るか（戻し幅，エラーバーは±1標準誤差）を示す．5%水準で有意なのは日次1営業日後の「下落後・夜間」と週次翌週の「下落後・日中」「上昇後・日中」．</div>
+        <div class="slide-num">6 / 8</div>
       </footer>
     </section>
   </div>
 
-  <!-- Slide 7: 要因分解② 時間帯 -->
+  <!-- Slide 7: リバーサル構造の整理・背景要因と今後の見通し -->
   <div class="slide-frame" data-idx="7">
-    <section class="slide">
-      <div class="slide-title-bar">
-        <div class="slide-title">要因分解② 時間帯（日中・夜間）</div>
-      </div>
-      <div class="slide-message">
-        直近1年間（{m['period_short']}）では，日次（1〜2営業日後）のリバーサルは日中・夜間で大きな差が見られない一方，週次（翌週）は日中市場での戻し幅が大きい．
-      </div>
-      <div class="slide-body">
-        <div class="panel"><img src="{uris['s8_single_time']}" alt="時間帯別の1%変動あたり戻し幅（{m['period_short']}）"></div>
-      </div>
-      <footer class="slide-footnote">
-        <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．日中リターンは始値から終値，夜間リターンは前日終値から当日始値で定義し，週次は各5営業日分の合計値を使用．1%の変動（終値ベース）に対し，1〜2営業日後または翌週の日中・夜間のそれぞれで何%戻るか（戻し幅）を示す（日中と夜間の合計が全体の戻し率に一致，エラーバーは±1標準誤差）．</div>
-        <div class="slide-num">7 / 9</div>
-      </footer>
-    </section>
-  </div>
-
-  <!-- Slide 8: リバーサル構造の整理・背景要因と今後の見通し（旧Slide 9・10統合） -->
-  <div class="slide-frame" data-idx="8">
     <section class="slide">
       <div class="slide-title-bar">
         <div class="slide-title">リバーサル構造の整理・背景要因と今後の見通し</div>
       </div>
       <div class="slide-message">
-        日次は1〜2営業日後の短期修正，週次は翌週の日中市場を中心に下落・上昇の双方で戻るリバーサルであり，国内のリバランス需給といった構造的要因が機能する相場環境が続く限り，推定頻度間の乖離は継続する可能性がある．
+        日次は下落後の翌朝修正を中心とした短期調整，週次は翌週の日中市場を中心に下落・上昇の双方で戻るリバーサルであり，国内のリバランス需給といった構造的要因が機能する相場環境が続く限り，推定頻度間の乖離は継続する可能性がある．
       </div>
       <div class="slide-body">
         <div class="matrix-card">
           <table class="matrix-table">
             <colgroup>
-              <col style="width:14%;">
-              <col style="width:33%;">
-              <col style="width:41%;">
-              <col style="width:12%;">
+              <col style="width:15%;">
+              <col style="width:35%;">
+              <col style="width:50%;">
             </colgroup>
             <thead>
               <tr>
                 <th>時間軸</th>
-                <th>確認された傾向（Slide 6〜7）</th>
+                <th>確認された傾向（Slide 6）</th>
                 <th>考えられる背景要因（仮説）</th>
-                <th>性質</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th><span class="badge b-day">日次</span><br>1〜2営業日後</th>
-                <td>・<strong>方向</strong>：下落後の方がやや大きいものの，下落後・上昇後の双方で発生<br>・<strong>時間帯</strong>：日中・夜間で大きな差は見られない</td>
-                <td>・海外市場（米国株・為替）を受けた翌朝の修正<br>・下落時の自社株買い・個人の押し目買い<br>・政策ヘッドラインへの反応と短期修正</td>
-                <td><span class="badge b-struct">構造的</span><br><span class="badge b-env">環境依存</span></td>
+                <td>・1営業日後は下落後の夜間での戻りが中心（上昇後は小さい）<br>・2営業日後は日中・夜間に分散して戻る</td>
+                <td>
+                  <div class="factor-list">
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>下落時の自社株買い・個人の押し目買い</span></div>
+                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>海外市場（米国株・為替）を受けた翌朝の修正</span></div>
+                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>政策ヘッドラインへの反応と短期修正</span></div>
+                  </div>
+                </td>
               </tr>
               <tr>
                 <th><span class="badge b-wk">週次</span><br>翌週</th>
-                <td>・<strong>方向</strong>：下落後・上昇後の双方で大きく戻る（下落後の方がやや大きい）<br>・<strong>時間帯</strong>：翌週の日中市場での戻りが夜間を大きく上回る</td>
-                <td>・年金基金・機関投資家の資産配分リバランス（日中執行）<br>・個人投資家（現物・信用）の利確売り・押し目買い<br>・下落後の自社株買い（買い方向）<br>・政策や為替等で週単位の振れが生じやすい相場環境</td>
-                <td><span class="badge b-struct">構造的</span><br><span class="badge b-env">環境依存</span></td>
+                <td>・下落後・上昇後の双方とも，翌週の日中市場での戻りが夜間を大きく上回る</td>
+                <td>
+                  <div class="factor-list">
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>年金基金・機関投資家の資産配分リバランス（日中執行）</span></div>
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>個人投資家（現物・信用）の利確売り・押し目買い</span></div>
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>下落後の自社株買い（買い方向）</span></div>
+                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>政策や為替等で週単位の振れが生じやすい相場環境</span></div>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -941,26 +910,26 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote no-note">
         <div class="fn-text"></div>
-        <div class="slide-num">8 / 9</div>
+        <div class="slide-num">7 / 8</div>
       </footer>
     </section>
   </div>
 
-  <!-- Slide 9: Appendix（変動規模別のリバーサル検証） -->
-  <div class="slide-frame" data-idx="9">
+  <!-- Slide 8: Appendix（変動規模別のリバーサル検証） -->
+  <div class="slide-frame" data-idx="8">
     <section class="slide">
       <div class="slide-title-bar">
         <div class="slide-title">Appendix：変動規模別のリバーサル検証（大幅変動時・通常時）</div>
       </div>
       <div class="slide-message">
-        直近1年間（{m['period_short']}）の戻し率は日次・週次とも大幅変動時と通常時で大きな差は見られず，リバーサルは大幅変動時に限らず通常時でも生じている．
+        直近1年間（{m['period_short']}）の戻し幅は日次・週次とも大幅変動時と通常時で大きな差は見られず，リバーサルは大幅変動時に限らず通常時でも生じている．
       </div>
       <div class="slide-body">
-        <div class="panel"><img src="{uris['s7_single_mag']}" alt="変動規模別の1%変動あたり戻し率（{m['period_short']}）"></div>
+        <div class="panel"><img src="{uris['s8_appendix_mag']}" alt="変動規模別の1%変動あたり戻し幅（{m['period_short']}）"></div>
       </div>
       <footer class="slide-footnote">
-        <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．戻し率の定義およびエラーバー（±1標準誤差）はSlide 6と同様．大幅変動時はリターンの絶対値が日次2%以上（全営業日の{m['d1_ext_pct']}），週次3%以上（同{m['w1_ext_pct']}）と定義．</div>
-        <div class="slide-num">9 / 9</div>
+        <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．「戻し幅」は1%変動に対し反対方向へ何%戻るかを示す指標（正の値がリバーサル，エラーバーは±1標準誤差）．大幅変動時はリターンの絶対値が日次2%以上（全営業日の{m['d1_ext_pct']}），週次3%以上（同{m['w1_ext_pct']}）と定義．</div>
+        <div class="slide-num">8 / 8</div>
       </footer>
     </section>
   </div>
@@ -1042,22 +1011,22 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
 
 
 def main() -> None:
-    """全10枚ストーリーの図表および 16:9 HTML プレゼンテーションを生成する."""
+    """全8枚ストーリーの図表および 16:9 HTML プレゼンテーションを生成する."""
     audit_path = DATA_DIR / "topix_openclose_audit.csv"
     if not audit_path.exists():
         raise FileNotFoundError(f"監査パネルが見つかりません: {audit_path}")
     panel_df = pd.read_csv(audit_path, parse_dates=["Date"])
 
-    print("[1/2] Generating 9-slide figures...")
+    print("[1/2] Generating 8-slide figures...")
     fig_paths, metrics = generate_figures(panel_df)
     uris = {k: _to_uri(v) for k, v in fig_paths.items()}
     print(f"      Window: {metrics['period_full']} (n={metrics['n_1y']})")
     for k, p in fig_paths.items():
         img = mpimg.imread(p)
         h, w = img.shape[0], img.shape[1]
-        print(f"      {k:14s}: {w:4d}x{h:4d} (w/h={w/h:.2f}) -> {p.name}")
+        print(f"      {k:18s}: {w:4d}x{h:4d} (w/h={w/h:.2f}) -> {p.name}")
 
-    print("[2/2] Building 9-slide 16:9 HTML presentation deck...")
+    print("[2/2] Building 8-slide 16:9 HTML presentation deck...")
     html_text = _build_deck_html(uris, metrics)
     DECK_HTML_PATH.write_text(html_text, encoding="utf-8")
     size_kb = DECK_HTML_PATH.stat().st_size / 1024.0
