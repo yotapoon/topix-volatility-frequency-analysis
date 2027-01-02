@@ -1,8 +1,8 @@
 # TOPIXボラティリティの推定頻度間乖離：構造分析
 
-TOPIXの年率ボラティリティが推定頻度（日次・週次・月次）によって乖離する現象について，自己相関構造および方向・時間帯・変動規模別のリバーサル要因を定量分析したプロジェクトです．
+TOPIXの年率ボラティリティが推定頻度（日次・週次・月次）によって乖離する現象について，自己相関構造・方向×時間帯別の要因分解，および東証「投資部門別売買状況」を用いた投資主体別の需給分析を行ったプロジェクトです．
 
-## プレゼンテーション資料（全8枚・16:9）
+## プレゼンテーション資料（全11枚・16:9）
 
 - **PDF版（GitHub上で閲覧可能）**：[output/topix_volatility_deck.pdf](output/topix_volatility_deck.pdf)
 - **HTML版（単一ファイル・スライド送り対応）**：[output/topix_volatility_deck.html](output/topix_volatility_deck.html)
@@ -16,13 +16,18 @@ TOPIXの年率ボラティリティが推定頻度（日次・週次・月次）
 3. **要因分解（方向 × 時間帯・変動規模）**
    - **方向 × 時間帯**：1%変動あたりの戻し幅（`±1標準誤差`）で見ると，日次（1営業日後）は下落後の夜間（`+0.11%`，5%水準で有意）を中心に日中・夜間で分散して戻る一方，週次（翌週）は下落後・上昇後の双方で日中市場の戻し幅（下落後 `+0.25%`・上昇後 `+0.18%`，いずれも5%水準で有意）が夜間（`+0.11%`・`+0.08%`）を大きく上回っています．
    - **変動規模（Appendix）**：日次・週次とも大幅変動時と通常時で大きな差は見られず，リバーサルは通常時でも生じています．
+4. **投資主体別の需給動向（東証一部・プライム，2015/5〜2026/12，直近52週・売買代金比）**
+   - **恒常的な売買水準**：事業法人の継続的な買い越しが市場を下支えする一方，信託銀行は2023年以降おおむね売り越し基調で推移しています．
+   - **当週の株価変動に対する反応**：全期間を通じて個人が逆張り，海外投資家と自己（証券自己売買）が順張りで反応する構造が継続しています．
+   - **前週の株価変動に対する反応**：信託銀行は継続的に逆張りで反応する一方，2024/8以降は自己の順張り反応が大きく低下（個人の前週変動への反応も消失）しており，国内の逆張り需給が相殺されにくい構造へ変化しています．
 
 <p align="center">
   <img src="output/figures_slides/n2_s3_right_vol_by_freq.png" width="46%" alt="推定頻度別ボラティリティ">
   <img src="output/figures_slides/n2_s5_single_3freq_ac.png" width="52%" alt="推定頻度別の自己相関">
 </p>
 <p align="center">
-  <img src="output/figures_slides/n2_s6_single_dir_time.png" width="88%" alt="方向×時間帯別の1%変動あたり戻し幅">
+  <img src="output/figures_slides/n2_s6_single_dir_time.png" width="49%" alt="方向×時間帯別の1%変動あたり戻し幅">
+  <img src="output/figures_slides/n2_s9_inv_prev.png" width="49%" alt="前週のTOPIX変動に対する翌週の買越比率変化">
 </p>
 
 ## ディレクトリ構成
@@ -38,20 +43,21 @@ TOPIXの年率ボラティリティが推定頻度（日次・週次・月次）
 │   ├── lag_structure_analysis.py     # ラグ別自己相関・分散比寄与分解
 │   ├── phase2_two_scale_decomp.py    # 日次・週次2スケールでの要因分解
 │   ├── timing_direction_analysis.py  # タイミング・方向別の条件付き分析
+│   ├── investor_flow_verification.py # 投資部門別売買動向による需給検証
 │   ├── visualize.py                  # 分析図表生成
 │   ├── run_all.py                    # 基本パイプライン一括実行
-│   └── build_ppt_slides.py           # 最終8枚スライド（HTML・図表）生成
+│   └── build_ppt_slides.py           # 最終11枚スライド（HTML・図表）生成
 └── output/
     ├── topix_volatility_deck.pdf     # 最終プレゼンテーション（PDF）
     ├── topix_volatility_deck.html    # 最終プレゼンテーション（HTML）
-    ├── figures_slides/               # スライド用図表（7枚）
+    ├── figures_slides/               # スライド用図表（10枚）
     ├── figures/                      # 詳細分析図表（12枚）
     └── tables/                       # 集計統計テーブル（CSV）
 ```
 
 ## 実行方法
 
-本プロジェクトは J-Quants API から取得・格納したローカルの SQL Server データベース（`Topix` および `MarketCalendar` テーブル）を参照します．データ規約上，生価格データ（`output/data/`）は本リポジトリに含めていません．
+本プロジェクトは J-Quants API から取得・格納したローカルの SQL Server データベース（`Topix`，`MarketCalendar`，`TradesByInvestor` テーブル）を参照します．データ規約上，生価格データおよび週次監査データ（`output/data/`）は本リポジトリに含めていません．
 
 ```bash
 # DB接続情報（DB_SERVER, DB_NAME, DB_DRIVER）を記載した .env を配置または環境変数で指定
@@ -62,5 +68,6 @@ python -m src.run_all
 python -m src.frequency_analysis
 python -m src.lag_structure_analysis
 python -m src.phase2_two_scale_decomp
+python -m src.investor_flow_verification
 python -m src.build_ppt_slides
 ```

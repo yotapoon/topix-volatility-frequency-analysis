@@ -1,14 +1,17 @@
-"""TOPIXボラティリティ推定頻度間乖離：全8枚（本編7枚＋Appendix 1枚）16:9 PowerPoint体裁 HTML 生成スクリプト.
+"""TOPIXボラティリティ推定頻度間乖離：全11枚（本編10枚＋Appendix 1枚）16:9 PowerPoint体裁 HTML 生成スクリプト.
 
 最終構成（主対象期間：直近1年間＝暦日365日［2026/1〜2026/12，242営業日］；長期推移は全期間）:
-  Slide 1 : 表紙
-  Slide 2 : サマリー（左：3行要約表，右：直近1年間の推定頻度別ボラティリティ棒3本）
-  Slide 3 : 推定頻度別ボラティリティの推移と乖離（左：1年ローリング推移，右：直近1年間の推定頻度別ボラティリティ±1標準誤差）
-  Slide 4 : 自己相関と推定頻度別ボラティリティの関係（解析解・単一図表）
-  Slide 5 : 推定頻度別の自己相関（日次・週次・月次，単一3列図表・共通縦軸・±1標準誤差）
-  Slide 6 : 要因分解：方向 × 時間帯（左右2パネル共通縦軸：下落後・上昇後 × 日中・夜間戻し幅±1標準誤差）
-  Slide 7 : リバーサル構造の整理・背景要因と今後の見通し（時間軸別・2行統合表）
-  Slide 8 : Appendix：変動規模別のリバーサル検証（単一図表・大幅変動時 vs 通常時の戻し率±1標準誤差）
+  Slide 1  : 表紙
+  Slide 2  : サマリー（左：4行要約表，右：直近1年間の推定頻度別ボラティリティ棒3本）
+  Slide 3  : 推定頻度別ボラティリティの推移と乖離（左：1年ローリング推移，右：直近1年間の推定頻度別ボラティリティ±1標準誤差）
+  Slide 4  : 自己相関と推定頻度別ボラティリティの関係（解析解・単一図表）
+  Slide 5  : 推定頻度別の自己相関（日次・週次・月次，単一3列図表・共通縦軸・±1標準誤差）
+  Slide 6  : 要因分解：方向 × 時間帯（左右2パネル共通縦軸：下落後・上昇後 × 日中・夜間戻し幅±1標準誤差）
+  Slide 7  : 投資主体別の需給動向：恒常的な売買水準（単一図表・直近52週・売買代金比）
+  Slide 8  : 投資主体別の需給動向：当週の株価変動に対する反応（単一図表・直近52週・売買代金比）
+  Slide 9  : 投資主体別の需給動向：前週の株価変動に対する反応（単一図表・直近52週・売買代金比）
+  Slide 10 : リバーサル構造の整理・背景要因と今後の見通し（時間軸別・2行統合表）
+  Slide 11 : Appendix：変動規模別のリバーサル検証（単一図表・大幅変動時 vs 通常時の戻し幅±1標準誤差）
 """
 
 from __future__ import annotations
@@ -122,8 +125,8 @@ def _annotate_bars(
             ax.text(xv, vv - ev - span * 0.025, fmt.format(vv), ha="center", va="top", fontsize=fontsize, fontweight="bold", color=color)
 
 
-def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str, str]]:
-    """全8枚構成に対応する図表7枚およびスライド本文用メトリクスを生成する."""
+def generate_figures(panel_df: pd.DataFrame, inv_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str, str]]:
+    """全11枚構成に対応する図表10枚およびスライド本文用メトリクスを生成する."""
     _configure_plot_style()
     elig = panel_df.loc[panel_df["is_eligible_return"]].copy().reset_index(drop=True)
     paths: dict[str, Path] = {}
@@ -384,7 +387,93 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
     paths["s6_single_dir_time"] = _save(fig, "n2_s6_single_dir_time.png")
 
     # ------------------------------------------------------------------
-    # Slide 8 (Appendix): 変動規模（大幅変動時 vs 通常時）
+    # Slide 7〜9: 投資主体別の需給動向（直近52週・売買代金比，単一図表・全8区分）
+    # f_{i,s} = a + b_same * r_s + b_prev * r_{s-1} + u_s
+    # ------------------------------------------------------------------
+    inv_elig = inv_df.loc[inv_df["is_eligible_week"]].copy().sort_values("DateTo").reset_index(drop=True)
+    inv_elig["r_prev_pct"] = inv_elig["r_cc_pct"].shift(1)
+    inv_elig = inv_elig.dropna(subset=["r_prev_pct"]).reset_index(drop=True)
+
+    inv_specs = [
+        ("Foreigners_net_ratio", "海外投資家", C_BLUE, 1.85, "-"),
+        ("Individuals_net_ratio", "個人", C_RED, 1.85, "-"),
+        ("Proprietary_net_ratio", "自己", C_NAVY, 1.85, "-"),
+        ("TrustBanks_net_ratio", "信託銀行", C_TEAL, 1.85, "-"),
+        ("BusinessCos_net_ratio", "事業法人", "#d97706", 1.85, "-"),
+        ("InvestmentTrusts_net_ratio", "投資信託", "#7c3aed", 1.40, "-"),
+        ("InsuranceCos_net_ratio", "生損保", "#be185d", 1.35, "--"),
+        ("Others_net_ratio", "その他", "#94a3b8", 1.25, "-."),
+    ]
+    W_INV = 52
+    roll_dates: list[pd.Timestamp] = []
+    roll_const: dict[str, list[float]] = {c: [] for c, *_ in inv_specs}
+    roll_same: dict[str, list[float]] = {c: [] for c, *_ in inv_specs}
+    roll_prev: dict[str, list[float]] = {c: [] for c, *_ in inv_specs}
+    for i_w in range(W_INV, len(inv_elig) + 1):
+        seg_w = inv_elig.iloc[i_w - W_INV : i_w]
+        X_w = np.column_stack([np.ones(W_INV), seg_w["r_cc_pct"].to_numpy(dtype=float), seg_w["r_prev_pct"].to_numpy(dtype=float)])
+        xtx_w = np.linalg.pinv(X_w.T @ X_w) @ X_w.T
+        roll_dates.append(seg_w["DateTo"].iloc[-1])
+        for col_w, *_ in inv_specs:
+            bw = xtx_w @ seg_w[col_w].to_numpy(dtype=float)
+            roll_const[col_w].append(float(bw[0]))
+            roll_same[col_w].append(float(bw[1]))
+            roll_prev[col_w].append(float(bw[2]))
+
+    inv_p0, inv_p1 = roll_dates[0], roll_dates[-1]
+    inv_period_full = f"{inv_p0.year}/{inv_p0.month}/{inv_p0.day}〜{inv_p1.year}/{inv_p1.month}/{inv_p1.day}"
+
+    def _plot_inv_rolling(
+        series_map: dict[str, list[float]],
+        ylabel: str,
+        title: str,
+        ylim: tuple[float, float],
+        yticks: list[float],
+        fname: str,
+    ) -> Path:
+        fig, ax = plt.subplots(figsize=(10.5, 4.42))
+        for col_w, jp_lbl, col_hex, lw_v, ls_v in inv_specs:
+            ax.plot(roll_dates, series_map[col_w], color=col_hex, lw=lw_v, ls=ls_v, label=jp_lbl, alpha=0.92)
+        ax.axhline(0.0, color=C_NAVY, lw=1.0, zorder=2)
+        ax.axvline(pd.Timestamp("2024-08-05"), color=C_GRAY, ls=":", lw=1.1)
+        ax.text(pd.Timestamp("2024-09-15"), ylim[1] - (ylim[1] - ylim[0]) * 0.08, "2024/8", fontsize=9.6, color=C_DARK, fontweight="bold")
+        ax.set_ylim(*ylim)
+        ax.set_yticks(yticks)
+        ax.yaxis.set_major_formatter(FormatStrFormatter("%.1f"))
+        ax.xaxis.set_major_locator(mdates.YearLocator(2))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        ax.set_ylabel(ylabel, fontsize=11.0)
+        ax.set_title(title, fontsize=13.0, fontweight="bold", pad=48)
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=True, fontsize=9.8, columnspacing=1.3, handlelength=2.2)
+        return _save(fig, fname)
+
+    paths["s7_inv_const"] = _plot_inv_rolling(
+        roll_const,
+        "恒常的な買越比率（売買代金比・%）",
+        "株価変動を除いた恒常的な買越比率の推移（直近52週・売買代金比）",
+        (-1.15, 1.25),
+        [-1.0, -0.5, 0.0, 0.5, 1.0],
+        "n2_s7_inv_const.png",
+    )
+    paths["s8_inv_same"] = _plot_inv_rolling(
+        roll_same,
+        "1%上昇あたりの買越比率変化（%）",
+        "当週のTOPIX 1%上昇に対する買越比率の変化（直近52週・売買代金比）",
+        (-1.20, 1.05),
+        [-1.0, -0.5, 0.0, 0.5, 1.0],
+        "n2_s8_inv_same.png",
+    )
+    paths["s9_inv_prev"] = _plot_inv_rolling(
+        roll_prev,
+        "1%上昇あたりの買越比率変化（%）",
+        "前週のTOPIX 1%上昇に対する翌週の買越比率の変化（直近52週・売買代金比）",
+        (-0.45, 0.62),
+        [-0.4, -0.2, 0.0, 0.2, 0.4, 0.6],
+        "n2_s9_inv_prev.png",
+    )
+
+    # ------------------------------------------------------------------
+    # Slide 11 (Appendix): 変動規模（大幅変動時 vs 通常時）
     # ------------------------------------------------------------------
     m_ext_v, m_ext_se, m_nrm_v, m_nrm_se = [], [], [], []
     ext_pcts: list[float] = []
@@ -420,6 +509,7 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
         "period_short": period_short,
         "period_full": period_full,
         "long_period_full": long_period_full,
+        "inv_period_full": inv_period_full,
         "n_1y": str(len(sub_1y)),
         "vol_1d": f"{v_1y[0]:.1f}%",
         "vol_5d": f"{v_1y[3]:.1f}%",
@@ -431,7 +521,7 @@ def generate_figures(panel_df: pd.DataFrame) -> tuple[dict[str, Path], dict[str,
 
 
 def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
-    """全8枚 16:9 PowerPoint体裁 HTML を組み立てる（最小情報量・完全整合版）."""
+    """全11枚 16:9 PowerPoint体裁 HTML を組み立てる（最小情報量・完全整合版）."""
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -714,7 +804,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
   <div class="toolbar-right">
     <button class="tb-btn" id="modeBtn">スライド送り</button>
     <button class="tb-btn" id="prevBtn">◀</button>
-    <span class="tb-page" id="pageIndicator">1 / 8</span>
+    <span class="tb-page" id="pageIndicator">1 / 11</span>
     <button class="tb-btn" id="nextBtn">▶</button>
     <button class="tb-btn" id="printBtn">PDF出力</button>
   </div>
@@ -732,8 +822,9 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
           <li>1. 推定頻度別ボラティリティの推移と自己相関の関係（Slide 3〜4）</li>
           <li>2. 推定頻度別の自己相関（Slide 5）</li>
           <li>3. 要因分解：方向 × 時間帯（Slide 6）</li>
-          <li>4. リバーサル構造の整理・背景要因と今後の見通し（Slide 7）</li>
-          <li class="agenda-app">Appendix. 変動規模別のリバーサル検証（Slide 8）</li>
+          <li>4. 投資主体別の需給動向（Slide 7〜9）</li>
+          <li>5. リバーサル構造の整理・背景要因と今後の見通し（Slide 10）</li>
+          <li class="agenda-app">Appendix. 変動規模別のリバーサル検証（Slide 11）</li>
         </ul>
       </div>
     </section>
@@ -768,13 +859,17 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
               <th>方向・時間帯<br>（Slide 6）</th>
               <td>日次（1営業日後）は下落後の夜間での戻りが中心である一方，週次（翌週）は下落後・上昇後の双方で日中市場での戻りが大きい．</td>
             </tr>
+            <tr>
+              <th>投資主体別の需給<br>（Slide 7〜9）</th>
+              <td>2024/8以降は自己の前週変動に対する順張り反応が大きく低下する一方，信託銀行の逆張り反応が継続．</td>
+            </tr>
           </table>
         </div>
         <div class="panel"><img src="{uris['s2_right']}" alt="直近1年間の推定頻度別ボラティリティ"></div>
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．右図は，各営業日から起算した1日・5営業日（週次）・21営業日（月次）の対数収益率（リターン）から算出した年率ボラティリティ（年252営業日換算）と±1標準誤差（エラーバー）を示す．</div>
-        <div class="slide-num">2 / 8</div>
+        <div class="slide-num">2 / 11</div>
       </footer>
     </section>
   </div>
@@ -794,7 +889,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：左図は{m['long_period_full']}，右図は{m['period_full']}（{m['n_1y']}営業日）．左図は各営業日時点の直近1年間における推定頻度別の年率ボラティリティ推移．右図のエラーバーは計測期間の重複を考慮した±1標準誤差の近似値を示す．</div>
-        <div class="slide-num">3 / 8</div>
+        <div class="slide-num">3 / 11</div>
       </footer>
     </section>
   </div>
@@ -813,7 +908,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">日次リターンから推定した年率ボラティリティを20%とし，1営業日後のリターンとの自己相関係数（ρ）のみが存在（2営業日後以降の自己相関は0）すると仮定した解析解．N営業日集計の年率ボラティリティは 20% × √[1 + 2(1 − 1/N)ρ] で算出．</div>
-        <div class="slide-num">4 / 8</div>
+        <div class="slide-num">4 / 11</div>
       </footer>
     </section>
   </div>
@@ -832,7 +927,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．赤色は以降の要因分解で対象とする日次・週次を強調表示．エラーバーは±1標準誤差であり，5%水準で統計的に有意なのは日次2日後と週次1週後（月次1ヶ月後は標本数が少なく推定誤差が大きいため非有意）．週次・月次は毎日起算日をずらして算出しており，隣接1営業日の影響を除いても週次1週後は有意．</div>
-        <div class="slide-num">5 / 8</div>
+        <div class="slide-num">5 / 11</div>
       </footer>
     </section>
   </div>
@@ -851,42 +946,99 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．日中は始値から終値，夜間は前日終値から当日始値（週次は各5営業日分合計），リターン0未満を下落・0以上を上昇に分類．1%変動に対し1〜2営業日後・翌週の日中・夜間で何%戻るか（戻し幅，エラーバーは±1標準誤差）を示す．5%水準で有意なのは日次1営業日後の「下落後・夜間」と週次翌週の「下落後・日中」「上昇後・日中」．</div>
-        <div class="slide-num">6 / 8</div>
+        <div class="slide-num">6 / 11</div>
       </footer>
     </section>
   </div>
 
-  <!-- Slide 7: リバーサル構造の整理・背景要因と今後の見通し -->
+  <!-- Slide 7: 投資主体別の需給動向：恒常的な売買水準 -->
   <div class="slide-frame" data-idx="7">
+    <section class="slide">
+      <div class="slide-title-bar">
+        <div class="slide-title">投資主体別の需給動向：恒常的な売買水準</div>
+      </div>
+      <div class="slide-message">
+        株価変動を除いた恒常的な売買水準では，事業法人の継続的な買い越しが市場を下支えする一方，信託銀行は2023年以降おおむね売り越し基調で推移している．
+      </div>
+      <div class="slide-body">
+        <div class="panel"><img src="{uris['s7_inv_const']}" alt="株価変動を除いた恒常的な買越比率の推移（直近52週・売買代金比）"></div>
+      </div>
+      <footer class="slide-footnote">
+        <div class="fn-text">対象期間：{m['inv_period_full']}（東証一部・プライム市場の投資部門別売買動向，直近52週で算出）．各主体の週次買越比率（片道売買代金に対する比率）から当週および前週のTOPIX変動への反応を除いた水準を示す．自己は証券会社の自己勘定売買（先物裁定・ETF設定解約・ヘッジ等），その他は都銀・地銀等，証券会社，その他法人，その他金融機関の合算．</div>
+        <div class="slide-num">7 / 11</div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Slide 8: 投資主体別の需給動向：当週の株価変動に対する反応 -->
+  <div class="slide-frame" data-idx="8">
+    <section class="slide">
+      <div class="slide-title-bar">
+        <div class="slide-title">投資主体別の需給動向：当週の株価変動に対する反応</div>
+      </div>
+      <div class="slide-message">
+        当週の株価変動に対しては，全期間を通じて個人が逆張り，海外投資家と自己が順張りで反応する構造が続いており，国内機関・法人の反応は小さい．
+      </div>
+      <div class="slide-body">
+        <div class="panel"><img src="{uris['s8_inv_same']}" alt="当週のTOPIX 1%上昇に対する買越比率の変化（直近52週・売買代金比）"></div>
+      </div>
+      <footer class="slide-footnote">
+        <div class="fn-text">対象期間：{m['inv_period_full']}（直近52週で算出）．当週のTOPIXが1%上昇した際に，各投資主体の買越比率（片道売買代金比）が何%変化するかを示す（正の値が順張り，負の値が逆張り）．前週の株価変動の影響を除いて算出．</div>
+        <div class="slide-num">8 / 11</div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Slide 9: 投資主体別の需給動向：前週の株価変動に対する反応 -->
+  <div class="slide-frame" data-idx="9">
+    <section class="slide">
+      <div class="slide-title-bar">
+        <div class="slide-title">投資主体別の需給動向：前週の株価変動に対する反応</div>
+      </div>
+      <div class="slide-message">
+        前週の株価変動に対しては，2024/8以降に自己の順張り反応が大きく低下する一方，信託銀行は継続的に逆張りで反応している．
+      </div>
+      <div class="slide-body">
+        <div class="panel"><img src="{uris['s9_inv_prev']}" alt="前週のTOPIX 1%上昇に対する翌週の買越比率の変化（直近52週・売買代金比）"></div>
+      </div>
+      <footer class="slide-footnote">
+        <div class="fn-text">対象期間：{m['inv_period_full']}（直近52週で算出）．前週のTOPIXが1%上昇した際に，翌週の各投資主体の買越比率（片道売買代金比）が何%変化するかを示す（正の値が順張り，負の値が逆張り）．当週の株価変動の影響を除いて算出．</div>
+        <div class="slide-num">9 / 11</div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Slide 10: リバーサル構造の整理・背景要因と今後の見通し -->
+  <div class="slide-frame" data-idx="10">
     <section class="slide">
       <div class="slide-title-bar">
         <div class="slide-title">リバーサル構造の整理・背景要因と今後の見通し</div>
       </div>
       <div class="slide-message">
-        日次は下落後の翌朝修正を中心とした短期調整，週次は翌週の日中市場を中心に下落・上昇の双方で戻るリバーサルであり，国内のリバランス需給といった構造的要因が機能する相場環境が続く限り，推定頻度間の乖離は継続する可能性がある．
+        日次は下落後の翌朝修正を中心とした短期調整，週次は翌週の日中市場を中心に下落・上昇の双方で戻るリバーサルであり，信託銀行等の逆張り需給が機能し自己等の順張り追随が抑えられる相場環境が続く限り，推定頻度間の乖離は継続する可能性がある．
       </div>
       <div class="slide-body">
         <div class="matrix-card">
           <table class="matrix-table">
             <colgroup>
               <col style="width:15%;">
-              <col style="width:35%;">
-              <col style="width:50%;">
+              <col style="width:39%;">
+              <col style="width:46%;">
             </colgroup>
             <thead>
               <tr>
                 <th>時間軸</th>
-                <th>確認された傾向（Slide 6）</th>
+                <th>確認された傾向（Slide 6〜9）</th>
                 <th>考えられる背景要因（仮説）</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th><span class="badge b-day">日次</span><br>1〜2営業日後</th>
-                <td>・1営業日後は下落後の夜間での戻りが中心（上昇後は小さい）<br>・2営業日後は日中・夜間に分散して戻る</td>
+                <td>・1営業日後は下落後の夜間での戻りが中心（上昇後は小さい）<br>・2営業日後は日中・夜間に分散して戻る<br>・当週の株価変動に対しては個人の逆張りが一貫して大きい</td>
                 <td>
                   <div class="factor-list">
-                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>下落時の自社株買い・個人の押し目買い</span></div>
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>下落時の個人の押し目買い（短期の値動き吸収）</span></div>
                     <div class="factor-item"><span class="badge b-env">環境依存</span><span>海外市場（米国株・為替）を受けた翌朝の修正</span></div>
                     <div class="factor-item"><span class="badge b-env">環境依存</span><span>政策ヘッドラインへの反応と短期修正</span></div>
                   </div>
@@ -894,13 +1046,12 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
               </tr>
               <tr>
                 <th><span class="badge b-wk">週次</span><br>翌週</th>
-                <td>・下落後・上昇後の双方とも，翌週の日中市場での戻りが夜間を大きく上回る</td>
+                <td>・下落後・上昇後の双方とも，翌週の日中市場での戻りが夜間を大きく上回る<br>・前週変動に対し信託銀行は継続的に逆張り反応する一方，2024/8以降は自己の順張り反応が大きく低下<br>・事業法人の株価反応は小さく，個人も2024/8以降は前週変動への反応が消失</td>
                 <td>
                   <div class="factor-list">
-                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>年金基金・機関投資家の資産配分リバランス（日中執行）</span></div>
-                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>個人投資家（現物・信用）の利確売り・押し目買い</span></div>
-                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>下落後の自社株買い（買い方向）</span></div>
-                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>政策や為替等で週単位の振れが生じやすい相場環境</span></div>
+                    <div class="factor-item"><span class="badge b-struct">構造的</span><span>年金基金・機関投資家（信託銀行等）の資産配分リバランス</span></div>
+                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>証券自己（先物裁定・ヘッジ等）の順張り追随の弱まりと週単位の振れ</span></div>
+                    <div class="factor-item"><span class="badge b-env">環境依存</span><span>先物市場等における短期ポジションの週次調整</span></div>
                   </div>
                 </td>
               </tr>
@@ -910,13 +1061,13 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote no-note">
         <div class="fn-text"></div>
-        <div class="slide-num">7 / 8</div>
+        <div class="slide-num">10 / 11</div>
       </footer>
     </section>
   </div>
 
-  <!-- Slide 8: Appendix（変動規模別のリバーサル検証） -->
-  <div class="slide-frame" data-idx="8">
+  <!-- Slide 11: Appendix（変動規模別のリバーサル検証） -->
+  <div class="slide-frame" data-idx="11">
     <section class="slide">
       <div class="slide-title-bar">
         <div class="slide-title">Appendix：変動規模別のリバーサル検証（大幅変動時・通常時）</div>
@@ -929,7 +1080,7 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
       </div>
       <footer class="slide-footnote">
         <div class="fn-text">対象期間：{m['period_full']}（{m['n_1y']}営業日）．「戻し幅」は1%変動に対し反対方向へ何%戻るかを示す指標（正の値がリバーサル，エラーバーは±1標準誤差）．大幅変動時はリターンの絶対値が日次2%以上（全営業日の{m['d1_ext_pct']}），週次3%以上（同{m['w1_ext_pct']}）と定義．</div>
-        <div class="slide-num">8 / 8</div>
+        <div class="slide-num">11 / 11</div>
       </footer>
     </section>
   </div>
@@ -1011,14 +1162,18 @@ def _build_deck_html(uris: dict[str, str], m: dict[str, str]) -> str:
 
 
 def main() -> None:
-    """全8枚ストーリーの図表および 16:9 HTML プレゼンテーションを生成する."""
+    """全11枚ストーリーの図表および 16:9 HTML プレゼンテーションを生成する."""
     audit_path = DATA_DIR / "topix_openclose_audit.csv"
+    inv_path = DATA_DIR / "weekly_investor_topix_audit.csv"
     if not audit_path.exists():
         raise FileNotFoundError(f"監査パネルが見つかりません: {audit_path}")
+    if not inv_path.exists():
+        raise FileNotFoundError(f"投資部門別週次監査パネルが見つかりません: {inv_path}")
     panel_df = pd.read_csv(audit_path, parse_dates=["Date"])
+    inv_df = pd.read_csv(inv_path, parse_dates=["DateFrom", "DateTo", "DateAnnounce"])
 
-    print("[1/2] Generating 8-slide figures...")
-    fig_paths, metrics = generate_figures(panel_df)
+    print("[1/2] Generating 11-slide figures...")
+    fig_paths, metrics = generate_figures(panel_df, inv_df)
     uris = {k: _to_uri(v) for k, v in fig_paths.items()}
     print(f"      Window: {metrics['period_full']} (n={metrics['n_1y']})")
     for k, p in fig_paths.items():
@@ -1026,7 +1181,7 @@ def main() -> None:
         h, w = img.shape[0], img.shape[1]
         print(f"      {k:18s}: {w:4d}x{h:4d} (w/h={w/h:.2f}) -> {p.name}")
 
-    print("[2/2] Building 8-slide 16:9 HTML presentation deck...")
+    print("[2/2] Building 11-slide 16:9 HTML presentation deck...")
     html_text = _build_deck_html(uris, metrics)
     DECK_HTML_PATH.write_text(html_text, encoding="utf-8")
     size_kb = DECK_HTML_PATH.stat().st_size / 1024.0

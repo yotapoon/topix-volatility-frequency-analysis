@@ -22,7 +22,7 @@ output/figures_mobile/
 output/report.md
 output/run_completed.txt
 
-# Keep only the 7 active final slide figures
+# Keep only the 10 active final slide figures
 output/figures_slides/*.png
 !output/figures_slides/n2_s2_right_summary.png
 !output/figures_slides/n2_s3_left_hist_freq.png
@@ -30,6 +30,9 @@ output/figures_slides/*.png
 !output/figures_slides/n2_s4_single_analytical.png
 !output/figures_slides/n2_s5_single_3freq_ac.png
 !output/figures_slides/n2_s6_single_dir_time.png
+!output/figures_slides/n2_s7_inv_const.png
+!output/figures_slides/n2_s8_inv_same.png
+!output/figures_slides/n2_s9_inv_prev.png
 !output/figures_slides/n2_s7_single_mag_rev.png
 
 # OS / Editor
